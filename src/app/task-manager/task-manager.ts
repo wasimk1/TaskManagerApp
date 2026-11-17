@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-interface Task {
+import { TaskService } from '../services/task-service';
+import { FilterService } from '../services/filter-service';
+import { StatisticsService } from '../services/statistics-service';
+export interface Task {
   id: number;
   title: string;
   description: string;
@@ -20,39 +23,9 @@ interface Task {
   templateUrl: './task-manager.html',
 })
 export class TaskManager {
-  //Core data
-  tasks: Task[] = [
-    {
-      id: 1,
-      title: 'Learn Angular',
-      description: 'Learn angular from scratch',
-      category: 'education',
-      priority: 'high',
-      dueDate: new Date('2026-09-01'),
-      status: 'completed',
-      createdAt: new Date(),
-    },
-    {
-      id: 2,
-      title: 'Buy Groceries',
-      description: 'Purchase milk, breads, eggs, vegetables',
-      category: 'shopping',
-      priority: 'Medium',
-      dueDate: new Date('2026-08-30'),
-      status: 'pending',
-      createdAt: new Date(),
-    },
-    {
-      id: 3,
-      title: 'Team meeting',
-      description: 'Discuss Q1 project roadmap',
-      category: 'work',
-      priority: 'high',
-      dueDate: new Date('2026-08-20'),
-      status: 'completed',
-      createdAt: new Date(),
-    },
-  ];
+  private taskService: TaskService = inject(TaskService);
+  private filterService: FilterService = inject(FilterService);
+  private statisticService: StatisticsService = inject(StatisticsService);
 
   categories: string[] = [
     'work',
@@ -83,41 +56,57 @@ export class TaskManager {
     status: 'pending',
   };
 
-  //Filter controls
-  filterStatus: string = 'all';
-  filterCategory: string = 'all';
-  filterPriority: string = 'all';
-  showCompleted: boolean = true;
-
   //Methods
+
+  get filterStatus(): string {
+    return this.filterService.getStatusFilter();
+  }
+  set filterStatus(value: string) {
+    this.filterService.setStatusFilter(value);
+  }
+  get filterCategory(): string {
+    return this.filterService.getCategoryFilter();
+  }
+  set filterCategory(value: string) {
+    this.filterService.setCategoryFilter(value);
+  }
+  get filterPriority(): string {
+    return this.filterService.getPriorityFilter();
+  }
+  set filterPriority(value: string) {
+    this.filterService.setPriorityFilter(value);
+  }
+  get showCompleted(): boolean {
+    return this.filterService.getShowCompleted();
+  }
+  set showCompleted(value: boolean) {
+    this.filterService.setShowCompleted(value);
+  }
+
+  getTasks(): Task[] {
+    return this.taskService.getTasks();
+  }
+
   getCompletedTasksCount(): number {
-    return this.tasks.filter((task) => task.status === 'completed').length;
+    return this.statisticService.getCompletedTaskCount();
   }
   getPendingTasksCount(): number {
-    return this.tasks.filter((task) => task.status === 'pending').length;
+    return this.statisticService.getOverdueTaskCount();
   }
   getOverdueTasksCount(): number {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    return this.tasks.filter((task) => new Date(task.dueDate) < today && task.status != 'completed')
-      .length;
+    return this.statisticService.getOverdueTaskCount();
   }
   getCompletionRate(): number {
-    if (this.tasks.length == 0) return 0;
-    return Math.round((this.getCompletedTasksCount() / this.tasks.length) * 100);
+    return this.statisticService.getCompletionRate();
   }
 
   getProductivityLevel(): string {
-    const rate = this.getCompletionRate();
-    if (rate >= 80) return 'excellent';
-    if (rate >= 60) return 'good';
-    if (rate >= 40) return 'needs-improvement';
-    return 'poor';
+    return this.statisticService.getProductivitylevel();
   }
 
   onFieldFocus(field: string): void {}
   onFieldBlur(field: string): void {}
+
   addTask(): void {
     if (!this.newTask.title || !this.newTask.category || !this.newTask.dueDate) {
       return;
@@ -132,7 +121,7 @@ export class TaskManager {
       status: this.newTask.status,
       createdAt: new Date(),
     };
-    this.tasks.push(task);
+    this.taskService.addTask(task);
     this.clearForm();
   }
   clearForm(): void {
@@ -147,7 +136,7 @@ export class TaskManager {
   }
 
   getFilteredTask(): Task[] {
-    let filtered = [...this.tasks];
+    let filtered = [...this.getTasks()];
     if (this.filterStatus !== 'all') {
       filtered = filtered.filter((temp) => temp.status === this.filterStatus);
     }
@@ -164,16 +153,7 @@ export class TaskManager {
   }
 
   toggleTaskCompleted(id: number): void {
-    const getTaskById = this.tasks.find((temp) => temp.id === id);
-    if (getTaskById) {
-      if (getTaskById.status === 'completed') {
-        getTaskById.status = 'pending';
-        delete getTaskById.completedAt;
-      } else {
-        getTaskById.status = 'completed';
-        getTaskById.completedAt = new Date();
-      }
-    }
+    this.taskService.toggleTaskComplete(id);
   }
 
   isOverdue(task: Task): boolean {
@@ -182,9 +162,6 @@ export class TaskManager {
     return new Date(task.dueDate) < today && task.status != 'completed';
   }
   deleteTask(id: number): void {
-    const index = this.tasks.findIndex((task) => task.id === id);
-    if (index !== -1) {
-      this.tasks.splice(index, 1);
-    }
+    this.taskService.deleteTask(id);
   }
 }
