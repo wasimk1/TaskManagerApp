@@ -1,9 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TaskService } from '../services/task-service';
 import { FilterService } from '../services/filter-service';
 import { StatisticsService } from '../services/statistics-service';
+import { PriorityLabelPipe } from '../pipes/priority-label-pipe';
+import { StatusLablePipe } from '../pipes/status-lable-pipe';
+import { TaskApiService } from '../services/task-api-service';
+
 export interface Task {
   id: number;
   title: string;
@@ -13,20 +17,22 @@ export interface Task {
   dueDate: Date;
   status: string;
   createdAt: Date;
-  completedAt?: Date;
+  completedAt?: Date | null;
 }
 
 @Component({
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PriorityLabelPipe, StatusLablePipe],
   selector: 'app-task-manager',
   styleUrl: './task-manager.css',
   templateUrl: './task-manager.html',
 })
-export class TaskManager {
+export class TaskManager implements OnInit {
   private taskService: TaskService = inject(TaskService);
   private filterService: FilterService = inject(FilterService);
   private statisticService: StatisticsService = inject(StatisticsService);
-
+  private tasksApiService: TaskApiService = inject(TaskApiService);
+  private cdr = inject(ChangeDetectorRef);
+  isLoading: boolean = true;
   categories: string[] = [
     'work',
     'personal',
@@ -56,8 +62,28 @@ export class TaskManager {
     status: 'pending',
   };
 
-  //Methods
+  //ngOnInit
+  ngOnInit(): void {
+    this.tasksApiService.getTasks().subscribe({
+      next: (response: Task[]) => {
+        this.taskService.setTasks(response);
 
+        console.log('API Response:', response);
+        console.log('Total Tasks:', this.getTasks().length);
+        console.log('Filtered Tasks:', this.getFilteredTask().length);
+        this.isLoading = false;
+        // Trigger change detection
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        console.error('Failed to load tasks:', error);
+        // Trigger change detection
+        this.cdr.detectChanges();
+        this.isLoading = false;
+      },
+    });
+  }
+  //Methods
   get filterStatus(): string {
     return this.filterService.getStatusFilter();
   }
@@ -91,7 +117,7 @@ export class TaskManager {
     return this.statisticService.getCompletedTaskCount();
   }
   getPendingTasksCount(): number {
-    return this.statisticService.getOverdueTaskCount();
+    return this.statisticService.getPendingTaskCount();
   }
   getOverdueTasksCount(): number {
     return this.statisticService.getOverdueTaskCount();
@@ -121,9 +147,15 @@ export class TaskManager {
       status: this.newTask.status,
       createdAt: new Date(),
     };
-    this.taskService.addTask(task);
-    this.clearForm();
+    //this.taskService.addTask(task);
+    this.tasksApiService.createTask(task).subscribe((response: Task) => {
+      this.taskService.addTask(response);
+      this.clearForm();
+      console.log('Task added successfully:', response);
+      this.cdr.detectChanges();
+    });
   }
+
   clearForm(): void {
     this.newTask = {
       title: '',
@@ -137,23 +169,45 @@ export class TaskManager {
 
   getFilteredTask(): Task[] {
     let filtered = [...this.getTasks()];
+
     if (this.filterStatus !== 'all') {
-      filtered = filtered.filter((temp) => temp.status === this.filterStatus);
+      filtered = filtered.filter((task) => task.status === this.filterStatus);
     }
+
     if (this.filterCategory !== 'all') {
-      filtered = filtered.filter((temp) => temp.category === this.filterCategory);
+      filtered = filtered.filter((task) => task.category === this.filterCategory);
     }
+
     if (this.filterPriority !== 'all') {
-      filtered = filtered.filter((temp) => temp.priority === this.filterPriority);
+      filtered = filtered.filter((task) => task.priority === this.filterPriority);
     }
-    if (this.showCompleted === true) {
-      filtered = filtered.filter((temp) => temp.status === 'completed');
+
+    // Exclude completed tasks only when unchecked
+    if (!this.showCompleted) {
+      filtered = filtered.filter((task) => task.status !== 'completed');
     }
+
     return filtered;
   }
 
   toggleTaskCompleted(id: number): void {
-    this.taskService.toggleTaskComplete(id);
+    this.tasksApiService.getTaskById(id).subscribe((response: Task) => {
+      if (!response) {
+        console.error(`Task with ID ${id} not found.`);
+        return;
+      }
+      const newStatus = response.status === 'completed' ? 'pending' : 'completed';
+      const updatedData: Task = {
+        ...response,
+        status: newStatus,
+        completedAt: newStatus === 'completed' ? new Date() : null,
+      };
+      this.tasksApiService.updateTask(id, updatedData).subscribe((updatedTask: Task) => {
+        this.taskService.toggleTaskComplete(id);
+        console.log('Task status updated successfully:', updatedTask);
+        this.cdr.detectChanges();
+      });
+    });
   }
 
   isOverdue(task: Task): boolean {
@@ -162,6 +216,12 @@ export class TaskManager {
     return new Date(task.dueDate) < today && task.status != 'completed';
   }
   deleteTask(id: number): void {
-    this.taskService.deleteTask(id);
+    if (confirm('Are you sure you want to delete this task?')) {
+      this.tasksApiService.deleteTask(id).subscribe((response: void) => {
+        this.taskService.deleteTask(id);
+        console.log('Task deleted successfully:', response);
+        this.cdr.detectChanges();
+      });
+    }
   }
 }

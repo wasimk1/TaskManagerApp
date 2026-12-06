@@ -358,7 +358,6 @@
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 .status-pending {
@@ -582,4 +581,32 @@ textarea:focus {
   font-size: 12px;
   margin-top: 5px;
   color: #ef4444;
+}
+/* Priority Badges */
+.priority-badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.priority-low-badge {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.priority-medium-badge {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.priority-high-badge {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.priority-urgent-badge {
+  background: #dc2626;
+  color: white;
+  animation: pulse 2s infinite;
 }
