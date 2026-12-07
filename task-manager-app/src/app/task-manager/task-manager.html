@@ -1,11 +1,14 @@
 <div class="task-manager-container">
+  @if (errorMessage) {
+    <div class="alert alert-danger">{{ errorMessage }}</div>
+  }
   <!-- header section starts -->
   <div class="header-section">
     <h1>{{ 'Task Manager' }}</h1>
     <p class="header-subtitle">Manage Tasks like a pro</p>
   </div>
   <!-- header section ends -->
-  @if (isLoading) {
+  @if (isLoadingTasks) {
     <p>Loading tasks...</p>
   } @else {
     <!-- static card starts -->
@@ -166,14 +169,14 @@
         <button
           class="btn btn-primary"
           (click)="addTask()"
-          [disabled]="!newTask.title || !newTask.category || !newTask.dueDate"
+          [disabled]="!newTask.title || !newTask.category || !newTask.dueDate || isAddingTask"
           [title]="
             !newTask.title || !newTask.category || !newTask.dueDate
               ? 'Please fill in required feilds'
               : 'Add new Task'
           "
         >
-          Add New Task
+          {{ isAddingTask ? 'Adding...' : 'Add Task' }}
         </button>
         <button
           class="btn btn-secondary"
@@ -195,13 +198,16 @@
     </div>
 
     <!-- Add Task section ends -->
+
     <!-- Task list -->
     <div class="tasks-section">
       <div class="section-header">
         <h2>Tasks</h2>
         <span>Showing {{ getFilteredTask().length }} tasks</span>
       </div>
-      @if (getFilteredTask().length > 0) {
+      @if (isLoadingTasks) {
+        <div class="loading-message">Loading tasks...</div>
+      } @else if (getFilteredTask().length > 0) {
         <div class="tasks-list">
           @for (task of getFilteredTask(); track task.id; let index = $index) {
             <div
@@ -214,6 +220,7 @@
                 class="task-checkbox"
                 [checked]="task.status === 'completed'"
                 (change)="toggleTaskCompleted(task.id)"
+                [disabled]="isUpdatingTask"
               />
               <div class="task-content">
                 <div class="task-header">
@@ -239,7 +246,13 @@
                 </div>
               </div>
               <div class="task-actions">
-                <button class="btn btn-danger" (click)="deleteTask(task.id)">Delete</button>
+                <button
+                  class="btn btn-danger"
+                  (click)="deleteTask(task.id)"
+                  [disabled]="deleteTaskId === task.id"
+                >
+                  {{ deleteTaskId === task.id ? 'Deleting...' : 'Delete' }}
+                </button>
               </div>
             </div>
           }
