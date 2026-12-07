@@ -320,6 +320,35 @@
   gap: 8px;
 }
 
+/* Priority Badges */
+.priority-badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.priority-low-badge {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.priority-medium-badge {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.priority-high-badge {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.priority-urgent-badge {
+  background: #dc2626;
+  color: white;
+  animation: pulse 2s infinite;
+}
+
 /* Priority Colors */
 .priority-low {
   border-left-color: #10b981 !important;
@@ -582,31 +611,10 @@ textarea:focus {
   margin-top: 5px;
   color: #ef4444;
 }
-/* Priority Badges */
-.priority-badge {
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
 
-.priority-low-badge {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.priority-medium-badge {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.priority-high-badge {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.priority-urgent-badge {
-  background: #dc2626;
-  color: white;
-  animation: pulse 2s infinite;
+.loading-message {
+  text-align: center;
+  padding: 40px 20px;
+  color: #64748b;
+  font-size: 16px;
 }

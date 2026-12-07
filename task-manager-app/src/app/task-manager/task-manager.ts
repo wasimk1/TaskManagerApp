@@ -32,7 +32,7 @@ export class TaskManager implements OnInit {
   private statisticService: StatisticsService = inject(StatisticsService);
   private tasksApiService: TaskApiService = inject(TaskApiService);
   private cdr = inject(ChangeDetectorRef);
-  isLoading: boolean = true;
+
   categories: string[] = [
     'work',
     'personal',
@@ -62,24 +62,35 @@ export class TaskManager implements OnInit {
     status: 'pending',
   };
 
+  //Error and Loading states
+  errorMessage: string = '';
+  isLoadingTasks: boolean = false;
+  isAddingTask: boolean = false;
+  isUpdatingTask: boolean = false;
+  deleteTaskId: number | null = null;
+
   //ngOnInit
   ngOnInit(): void {
+    this.isLoadingTasks = true;
     this.tasksApiService.getTasks().subscribe({
       next: (response: Task[]) => {
         this.taskService.setTasks(response);
-
         console.log('API Response:', response);
         console.log('Total Tasks:', this.getTasks().length);
         console.log('Filtered Tasks:', this.getFilteredTask().length);
-        this.isLoading = false;
+        this.isLoadingTasks = false;
         // Trigger change detection
         this.cdr.detectChanges();
       },
       error: (error) => {
-        console.error('Failed to load tasks:', error);
+        this.errorMessage = 'Failed to load tasks, Please refresh the page or try again later.';
+        console.error('API Error loading tasks:', error);
+        this.isLoadingTasks = false;
         // Trigger change detection
         this.cdr.detectChanges();
-        this.isLoading = false;
+      },
+      complete: () => {
+        console.log('API call to fetch tasks completed.');
       },
     });
   }
@@ -148,11 +159,27 @@ export class TaskManager implements OnInit {
       createdAt: new Date(),
     };
     //this.taskService.addTask(task);
-    this.tasksApiService.createTask(task).subscribe((response: Task) => {
-      this.taskService.addTask(response);
-      this.clearForm();
-      console.log('Task added successfully:', response);
-      this.cdr.detectChanges();
+    this.isAddingTask = true;
+    this.errorMessage = '';
+    this.tasksApiService.createTask(task).subscribe({
+      next: (response: Task) => {
+        this.taskService.addTask(response);
+        this.clearForm();
+        console.log('Task added successfully:', response);
+        this.isAddingTask = false;
+        this.errorMessage = '';
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        this.errorMessage = 'Failed to add task. Please try again later.';
+        console.error('API Error adding task:', error);
+        this.isAddingTask = false;
+        this.cdr.detectChanges();
+      },
+      complete: () => {
+        this.isAddingTask = false;
+        console.log('API call to add task completed.');
+      },
     });
   }
 
@@ -191,22 +218,45 @@ export class TaskManager implements OnInit {
   }
 
   toggleTaskCompleted(id: number): void {
-    this.tasksApiService.getTaskById(id).subscribe((response: Task) => {
-      if (!response) {
-        console.error(`Task with ID ${id} not found.`);
-        return;
-      }
-      const newStatus = response.status === 'completed' ? 'pending' : 'completed';
-      const updatedData: Task = {
-        ...response,
-        status: newStatus,
-        completedAt: newStatus === 'completed' ? new Date() : null,
-      };
-      this.tasksApiService.updateTask(id, updatedData).subscribe((updatedTask: Task) => {
-        this.taskService.toggleTaskComplete(id);
-        console.log('Task status updated successfully:', updatedTask);
+    this.isUpdatingTask = true;
+    this.tasksApiService.getTaskById(id).subscribe({
+      next: (response: Task) => {
+        if (!response) {
+          console.error(`Task with ID ${id} not found.`);
+          return;
+        }
+        const newStatus = response.status === 'completed' ? 'pending' : 'completed';
+        const updatedData: Task = {
+          ...response,
+          status: newStatus,
+          completedAt: newStatus === 'completed' ? new Date() : null,
+        };
+        this.tasksApiService.updateTask(id, updatedData).subscribe({
+          next: (updatedTask: Task) => {
+            this.taskService.toggleTaskComplete(updatedTask.id);
+            this.errorMessage = '';
+            this.isUpdatingTask = false;
+            console.log('Task status updated successfully:', updatedTask);
+            this.cdr.detectChanges();
+          },
+          error: (error) => {
+            this.errorMessage = 'Failed to update task status. Please try again later.';
+            console.error('API Error updating task status:', error);
+            this.isUpdatingTask = false;
+            this.cdr.detectChanges();
+          },
+        });
+      },
+      error: (error) => {
+        this.errorMessage = 'Failed to get the task details. Please try again later.';
+        console.error('API Error fetching task details:', error);
+        this.isUpdatingTask = false;
         this.cdr.detectChanges();
-      });
+      },
+      complete: () => {
+        console.log('API call to fetch task details completed.');
+        this.isUpdatingTask = false;
+      },
     });
   }
 
@@ -217,10 +267,25 @@ export class TaskManager implements OnInit {
   }
   deleteTask(id: number): void {
     if (confirm('Are you sure you want to delete this task?')) {
-      this.tasksApiService.deleteTask(id).subscribe((response: void) => {
-        this.taskService.deleteTask(id);
-        console.log('Task deleted successfully:', response);
-        this.cdr.detectChanges();
+      this.deleteTaskId = id;
+      this.errorMessage = '';
+      this.tasksApiService.deleteTask(id).subscribe({
+        next: (response: void) => {
+          this.taskService.deleteTask(id);
+          console.log('Task deleted successfully:', response);
+          this.errorMessage = '';
+          this.deleteTaskId = null;
+          this.cdr.detectChanges();
+        },
+        error: (error) => {
+          console.error('API Error deleting task:', error);
+          this.errorMessage = 'Failed to delete task. Please try again later.';
+          this.deleteTaskId = null;
+          this.cdr.detectChanges();
+        },
+        complete: () => {
+          console.log('API call to delete task completed.');
+        },
       });
     }
   }
